@@ -147,7 +147,7 @@ const DocStatusBadge = ({ status }) => {
 };
 
 // ===== APP VERSION — bump on every deploy, must match version.json =====
-const APP_VERSION = "2026-12-01.5";
+const APP_VERSION = "2026-12-01.6";
 
 // ===== PERSISTENCE MERGE ENGINE (pure functions, unit-tested) =====
 const P_TOMBSTONE_TTL = 30 * 86400000; // 30 days
@@ -8016,6 +8016,7 @@ function AviroDashboard() {
   const renderHome = () => {
     const homeCards = [
       { key: "crm", title: "CRM", desc: "Two Step Pipeline, Leads & Follow-ups", icon: "inbox", gradient: "linear-gradient(135deg, #a78bfa, #7c3aed)", defaultSection: "crm" },
+      { key: "twostep", title: "Two Step", desc: "Clients, Stages & Progress", icon: "zap", gradient: "linear-gradient(135deg, #fbbf24, #f59e0b)", defaultSection: "twostep" },
       { key: "gateway", title: "Gateway.io", desc: "Client Portal & Payment Operations", icon: "gateway", gradient: "linear-gradient(135deg, #818cf8, #a78bfa)", defaultSection: "clients" },
       { key: "cubepay", title: "Cube Pay", desc: "Client Onboarding & KYB Management", icon: "user", gradient: "linear-gradient(135deg, #06b6d4, #0891b2)", defaultSection: "cpclients" },
       { key: "betting", title: "Betting Brands", desc: "Brand Portfolio & Performance", icon: "grid", gradient: "linear-gradient(135deg, #fbbf24, #f87171)", defaultSection: null },
@@ -10256,7 +10257,6 @@ function AviroDashboard() {
   const sectionGroups = {
     david: { label: "DAVID", sections: ["david", "signaltasks", "davidprojects"] },
     gateway: { label: "GATEWAY.IO", sections: ["crm", "clients", "roadmap", "providers", "bankaccounts", "contractgen", "clientanalysis", "kybtemplate"] },
-    twostep: { label: "TWO STEP", sections: ["twostep"] },
     cubepay: { label: "CUBE PAY", sections: ["cpclients"] },
     corporate: { label: "CORPORATE MATRIX", sections: ["entities", "moneyflow", "banks", "brands"] },
     finance: { label: "FINANCE", sections: ["finance"] },
@@ -10287,7 +10287,6 @@ function AviroDashboard() {
     { section: "clientanalysis", icon: "check", label: "Client Analysis", group: "gateway" },
     { section: "kybtemplate", icon: "list", label: "KYB Template", group: "gateway" },
     { section: "cubepay_header", label: "CUBE PAY", isHeader: true, group: "cubepay" },
-    { section: "twostep", icon: "zap", label: "Clients", group: "twostep" },
     { section: "cpclients", icon: "user", label: "Client Onboarding", group: "cubepay" },
     { section: "corporate", label: "CORPORATE MATRIX", isHeader: true, group: "corporate" },
     { section: "entities", icon: "building", label: "Entity Matrix", group: "corporate" },
