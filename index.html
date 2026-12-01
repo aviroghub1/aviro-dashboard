@@ -147,7 +147,7 @@ const DocStatusBadge = ({ status }) => {
 };
 
 // ===== APP VERSION — bump on every deploy, must match version.json =====
-const APP_VERSION = "2026-12-01.1";
+const APP_VERSION = "2026-12-01.2";
 
 // ===== PERSISTENCE MERGE ENGINE (pure functions, unit-tested) =====
 const P_TOMBSTONE_TTL = 30 * 86400000; // 30 days
@@ -428,6 +428,7 @@ function AviroDashboard() {
   const [dtShowProjects, setDtShowProjects] = useState(false);
   const [dtShowDone, setDtShowDone] = useState(false);
   const dtDragRef = useRef(null); // task id being dragged on Signal page
+  const [dpOpen, setDpOpen] = useState(null); // open project id on the Projects overview page
   const [cuBusy, setCuBusy] = useState({}); // taskId -> true while a ClickUp write is in flight
 
   const [clickupDavidTasks, setClickupDavidTasks] = useState([]); // Live ClickUp tasks for David
@@ -9422,6 +9423,122 @@ function AviroDashboard() {
     );
   };
 
+  // ===== DAVID'S PROJECTS — gentle overview: description entries, notes, connected tasks =====
+  const renderDavidProjects = () => {
+    const inputStyleP = { fontSize: 14, padding: "10px 14px", borderRadius: 10, border: `1px solid ${c.border}`, background: c.surface, color: c.text, outline: "none", boxSizing: "border-box" };
+    const updProj = (id, patch) => setDavidTodoProjects(davidTodoProjects.map(p => p.id === id ? { ...p, ...patch } : p));
+    const fmtDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+    // Entry list (used for both Description and Notes)
+    const EntryList = ({ proj, field, title, placeholder, big }) => {
+      const entries = proj[field] || [];
+      const inputId = "dpe-" + field + "-" + proj.id;
+      const add = () => {
+        const el = document.getElementById(inputId);
+        if (!el.value.trim()) return;
+        updProj(proj.id, { [field]: [...entries, { id: "e-" + Date.now(), text: el.value.trim(), at: new Date().toISOString() }] });
+        el.value = "";
+      };
+      return (
+        <div style={{ background: c.card, borderRadius: 14, border: `1px solid ${c.border}`, padding: 20, marginBottom: 16 }}>
+          <div style={{ fontSize: 13, fontWeight: 800, color: c.accent, textTransform: "uppercase", marginBottom: 10 }}>{title}</div>
+          <div style={{ display: "flex", gap: 8, marginBottom: entries.length > 0 ? 12 : 0 }}>
+            {big
+              ? <textarea id={inputId} rows={2} placeholder={placeholder} style={{ ...inputStyleP, flex: 1, resize: "vertical", lineHeight: 1.5 }} onKeyDown={e => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); add(); } }} />
+              : <input id={inputId} placeholder={placeholder} style={{ ...inputStyleP, flex: 1 }} onKeyDown={e => { if (e.key === "Enter") add(); }} />}
+            <button onClick={add} style={{ background: c.accent, border: "none", color: "#fff", borderRadius: 8, padding: "10px 20px", cursor: "pointer", fontSize: 13, fontWeight: 800, alignSelf: "flex-end" }}>Add</button>
+          </div>
+          {entries.slice().reverse().map(en => (
+            <div key={en.id} style={{ background: c.bg, borderRadius: 10, border: `1px solid ${c.border}`, padding: "10px 14px", marginBottom: 7 }}>
+              <div style={{ fontSize: 14, color: c.text, whiteSpace: "pre-wrap", lineHeight: 1.5 }}>{en.text}</div>
+              <div style={{ display: "flex", gap: 10, alignItems: "center", marginTop: 4 }}>
+                <span style={{ fontSize: 10, color: c.textMuted }}>{fmtDate(en.at)}</span>
+                <button onClick={() => { if (confirm("Delete this entry?")) updProj(proj.id, { [field]: entries.filter(x => x.id !== en.id) }); }} style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: 10 }}>delete</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    };
+
+    const openProj = dpOpen ? davidTodoProjects.find(p => p.id === dpOpen) : null;
+
+    // ---- PROJECT OVERVIEW ----
+    if (openProj) {
+      const pTasks = davidTodos.filter(t => t.projectId === openProj.id);
+      const open = dtSort(pTasks.filter(t => !t.done));
+      const done = pTasks.filter(t => t.done);
+      const addTask = () => {
+        const el = document.getElementById("dpNewTask");
+        if (!el.value.trim()) return;
+        setDavidTodos([...davidTodos, { id: "dt-" + Date.now(), text: el.value.trim(), projectId: openProj.id, who: "", priority: "normal", deadline: "", delegated: false, fromName: "", seen: true, done: false, createdAt: new Date().toISOString() }]);
+        el.value = "";
+      };
+      return (
+        <div style={{ maxWidth: 860, margin: "0 auto" }}>
+          <button onClick={() => setDpOpen(null)} style={{ background: c.surface, border: `1px solid ${c.border}`, color: c.accent, cursor: "pointer", fontSize: 13, marginBottom: 14, padding: "8px 18px", borderRadius: 8, fontWeight: 700 }}>← All Projects</button>
+          <div style={{ background: c.card, borderRadius: 16, borderTop: `6px solid ${openProj.color}`, border: `1px solid ${c.border}`, padding: "22px 26px", marginBottom: 16, display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+            <h2 style={{ fontSize: 28, fontWeight: 900, color: c.text, margin: 0, letterSpacing: "-0.02em", flex: 1 }}>{openProj.name}</h2>
+            <span style={{ fontSize: 13, fontWeight: 800, color: c.textMuted }}>{open.length} open</span>
+            {done.length > 0 && <span style={{ fontSize: 13, fontWeight: 800, color: "#34d399" }}>{done.length} done</span>}
+            {open.some(t => t.deadline && t.deadline < dtToday()) && <span style={{ fontSize: 13, fontWeight: 900, color: "#f87171" }}>{open.filter(t => t.deadline && t.deadline < dtToday()).length} overdue</span>}
+          </div>
+
+          <EntryList proj={openProj} field="descEntries" title="Description" placeholder="Write an update about where this project is..." big />
+          <EntryList proj={openProj} field="noteEntries" title="Notes" placeholder="Quick note..." />
+
+          <div style={{ background: c.card, borderRadius: 14, border: `1px solid ${c.border}`, padding: 20 }}>
+            <div style={{ fontSize: 13, fontWeight: 800, color: c.accent, textTransform: "uppercase", marginBottom: 10 }}>Tasks</div>
+            <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+              <input id="dpNewTask" placeholder={"Add a task to " + openProj.name + "..."} style={{ ...inputStyleP, flex: 1 }} onKeyDown={e => { if (e.key === "Enter") addTask(); }} />
+              <button onClick={addTask} style={{ background: openProj.color, border: "none", color: "#fff", borderRadius: 8, padding: "10px 22px", cursor: "pointer", fontSize: 13, fontWeight: 800 }}>Add</button>
+            </div>
+            {open.map(t => <DtRow key={t.id} t={t} compact />)}
+            {open.length === 0 && <div style={{ fontSize: 13, color: c.textMuted, fontStyle: "italic" }}>No open tasks on this project.</div>}
+            {done.length > 0 && (
+              <div style={{ marginTop: 10, fontSize: 12, color: c.textMuted }}>
+                {done.slice(-5).reverse().map(t => <div key={t.id} style={{ padding: "3px 0", textDecoration: "line-through", opacity: 0.6 }}>✓ {t.text}</div>)}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ---- TILES ----
+    return (
+      <div style={{ maxWidth: 980, margin: "0 auto" }}>
+        <div style={{ marginBottom: 16 }}>
+          <h2 style={{ fontSize: 26, fontWeight: 900, color: c.text, margin: 0, letterSpacing: "-0.02em" }}>Projects</h2>
+          <p style={{ color: c.textSecondary, fontSize: 13, margin: "4px 0 0 0" }}>A gentle overview — click into any project. (Add or rename projects on the David page.)</p>
+        </div>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
+          {davidTodoProjects.map(p => {
+            const pTasks = davidTodos.filter(t => t.projectId === p.id);
+            const open = pTasks.filter(t => !t.done);
+            const od = open.filter(t => t.deadline && t.deadline < dtToday()).length;
+            const lastDesc = (p.descEntries || []).slice(-1)[0];
+            return (
+              <div key={p.id} onClick={() => setDpOpen(p.id)}
+                onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-3px)"; }}
+                onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; }}
+                style={{ background: c.card, borderRadius: 16, borderTop: `6px solid ${p.color}`, border: `1px solid ${c.border}`, padding: 24, cursor: "pointer", transition: "transform 0.15s" }}>
+                <div style={{ fontSize: 20, fontWeight: 900, color: c.text, marginBottom: 6 }}>{p.name}</div>
+                {lastDesc && <div style={{ fontSize: 13, color: c.textSecondary, marginBottom: 10, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", lineHeight: 1.5 }}>{lastDesc.text}</div>}
+                <div style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                  <span style={{ fontSize: 13, fontWeight: 800, color: p.color }}>{open.length} open</span>
+                  {od > 0 && <span style={{ fontSize: 12, fontWeight: 900, color: "#f87171" }}>{od} overdue</span>}
+                  {(p.noteEntries || []).length > 0 && <span style={{ fontSize: 11, color: c.textMuted }}>{(p.noteEntries || []).length} notes</span>}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        {davidTodoProjects.length === 0 && <div style={{ textAlign: "center", color: c.textMuted, fontSize: 14, marginTop: 30 }}>No projects yet — add them via the Projects button on the David page.</div>}
+      </div>
+    );
+  };
+
   // ===== GATEWAY CRM (pipeline view over gatewayClients — same records, no duplication) =====
   const renderGatewayCRM = () => {
     const updCl = (id, patch) => setGatewayClients(gatewayClients.map(cl => cl.id === id ? { ...cl, ...patch } : cl));
@@ -9909,7 +10026,7 @@ function AviroDashboard() {
 
   // ===== NAVIGATION GROUPS =====
   const sectionGroups = {
-    david: { label: "DAVID", sections: ["david", "signaltasks"] },
+    david: { label: "DAVID", sections: ["david", "signaltasks", "davidprojects"] },
     gateway: { label: "GATEWAY.IO", sections: ["crm", "clients", "roadmap", "providers", "bankaccounts", "contractgen", "clientanalysis", "kybtemplate"] },
     cubepay: { label: "CUBE PAY", sections: ["cpclients"] },
     corporate: { label: "CORPORATE MATRIX", sections: ["entities", "moneyflow", "banks", "brands"] },
@@ -9930,6 +10047,7 @@ function AviroDashboard() {
     { section: "david", label: "DAVID", isHeader: true, group: "david" },
     { section: "david", icon: "check", label: "David", group: "david" },
     { section: "signaltasks", icon: "signal", label: "SIGNAL TASKS", group: "david" },
+    { section: "davidprojects", icon: "roadmap", label: "Projects", group: "david" },
     { section: "gateway", label: "GATEWAY.IO", isHeader: true, group: "gateway" },
     { section: "crm", icon: "inbox", label: "CRM", group: "gateway" },
     { section: "clients", icon: "gateway", label: "Client Portal", group: "gateway" },
@@ -9954,7 +10072,7 @@ function AviroDashboard() {
 
   const navItems = section === "home" ? [] : allNavItems.filter(item => item.group === activeGroup);
 
-  const sections = { home: renderHome, clients: renderClients, roadmap: renderRoadmap, providers: renderProviders, entities: renderEntities, moneyflow: renderMoneyFlow, banks: renderBankRelationships, bankaccounts: renderBankAccounts, brands: renderBrands, settings: renderSettings, contractgen: renderContractGenerator, cpclients: renderCubePayClients, clientanalysis: renderClientAnalysis, kybtemplate: renderKybTemplate, finance: renderFinance, crm: renderGatewayCRM, david: renderDavidTodo, signaltasks: renderSignalTasks };
+  const sections = { home: renderHome, clients: renderClients, roadmap: renderRoadmap, providers: renderProviders, entities: renderEntities, moneyflow: renderMoneyFlow, banks: renderBankRelationships, bankaccounts: renderBankAccounts, brands: renderBrands, settings: renderSettings, contractgen: renderContractGenerator, cpclients: renderCubePayClients, clientanalysis: renderClientAnalysis, kybtemplate: renderKybTemplate, finance: renderFinance, crm: renderGatewayCRM, david: renderDavidTodo, signaltasks: renderSignalTasks, davidprojects: renderDavidProjects };
 
   // ===== AUTH LOADING =====
   if (authLoading) {
