@@ -147,7 +147,7 @@ const DocStatusBadge = ({ status }) => {
 };
 
 // ===== APP VERSION — bump on every deploy, must match version.json =====
-const APP_VERSION = "2026-12-01.3";
+const APP_VERSION = "2026-12-01.4";
 
 // ===== PERSISTENCE MERGE ENGINE (pure functions, unit-tested) =====
 const P_TOMBSTONE_TTL = 30 * 86400000; // 30 days
@@ -9221,7 +9221,7 @@ function AviroDashboard() {
     const fresh = t.fromName && !t.seen; // highlighted until David says OK
     const isAdmin = (authUser && authUser.email) === "david@aviro-group.com";
     return (
-      <div draggable={!!drag} onDragStart={drag ? (() => { dtDragRef.current = t.id; }) : undefined}
+      <div key={t.id} draggable={!!drag} onDragStart={drag ? (() => { dtDragRef.current = t.id; }) : undefined}
         style={{ display: "flex", alignItems: "center", gap: 10, background: fresh ? "rgba(251,191,36,0.1)" : c.card, borderRadius: 12, border: fresh ? "2px solid rgba(251,191,36,0.6)" : `1px solid ${overdue ? "rgba(248,113,113,0.5)" : c.border}`, borderLeft: p ? `6px solid ${p.color}` : undefined, padding: compact ? "9px 12px" : "12px 15px", marginBottom: 7, flexWrap: "wrap", cursor: drag ? "grab" : "default" }}>
         <input type="checkbox" checked={!!t.done} onChange={() => dtUpdTodo(t.id, t.done ? { done: false, completedAt: "" } : { done: true, completedAt: new Date().toISOString() })} style={{ accentColor: "#34d399", width: 20, height: 20, cursor: "pointer", flexShrink: 0 }} />
         <span style={{ flex: 1, minWidth: 140, fontSize: compact ? 14 : 16, fontWeight: 600, color: c.text, textDecoration: t.done ? "line-through" : "none" }}>
@@ -9378,7 +9378,7 @@ function AviroDashboard() {
           </div>
         )}
 
-        {open.map(t => <DtRow key={t.id} t={t} />)}
+        {open.map(t => DtRow({ t }))}
         {open.length === 0 && <div style={{ textAlign: "center", color: c.textMuted, fontSize: 15, padding: "26px 0", fontStyle: "italic" }}>Nothing to do here. Lovely.</div>}
 
         {done.length > 0 && (
@@ -9548,8 +9548,8 @@ function AviroDashboard() {
             {open.some(t => t.deadline && t.deadline < dtToday()) && <span style={{ fontSize: 13, fontWeight: 900, color: "#f87171" }}>{open.filter(t => t.deadline && t.deadline < dtToday()).length} overdue</span>}
           </div>
 
-          <EntryList proj={openProj} field="descEntries" title="Description" placeholder="Write an update about where this project is..." big />
-          <EntryList proj={openProj} field="noteEntries" title="Notes" placeholder="Quick note..." />
+          {EntryList({ proj: openProj, field: "descEntries", title: "Description", placeholder: "Write an update about where this project is...", big: true })}
+          {EntryList({ proj: openProj, field: "noteEntries", title: "Notes", placeholder: "Quick note..." })}
 
           <div style={{ background: c.card, borderRadius: 14, border: `1px solid ${c.border}`, padding: 20 }}>
             <div style={{ fontSize: 13, fontWeight: 800, color: c.accent, textTransform: "uppercase", marginBottom: 10 }}>Tasks</div>
@@ -9557,7 +9557,7 @@ function AviroDashboard() {
               <input id="dpNewTask" placeholder={"Add a task to " + openProj.name + "..."} style={{ ...inputStyleP, flex: 1 }} onKeyDown={e => { if (e.key === "Enter") addTask(); }} />
               <button onClick={addTask} style={{ background: openProj.color, border: "none", color: "#fff", borderRadius: 8, padding: "10px 22px", cursor: "pointer", fontSize: 13, fontWeight: 800 }}>Add</button>
             </div>
-            {open.map(t => <DtRow key={t.id} t={t} compact />)}
+            {open.map(t => DtRow({ t, compact: true }))}
             {open.length === 0 && <div style={{ fontSize: 13, color: c.textMuted, fontStyle: "italic" }}>No open tasks on this project.</div>}
             {done.length > 0 && (
               <div style={{ marginTop: 10, fontSize: 12, color: c.textMuted }}>
