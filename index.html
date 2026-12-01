@@ -147,7 +147,7 @@ const DocStatusBadge = ({ status }) => {
 };
 
 // ===== APP VERSION — bump on every deploy, must match version.json =====
-const APP_VERSION = "2026-12-01.2";
+const APP_VERSION = "2026-12-01.3";
 
 // ===== PERSISTENCE MERGE ENGINE (pure functions, unit-tested) =====
 const P_TOMBSTONE_TTL = 30 * 86400000; // 30 days
@@ -429,6 +429,9 @@ function AviroDashboard() {
   const [dtShowDone, setDtShowDone] = useState(false);
   const dtDragRef = useRef(null); // task id being dragged on Signal page
   const [dpOpen, setDpOpen] = useState(null); // open project id on the Projects overview page
+  const [dtAddKind, setDtAddKind] = useState("task"); // task | reminder | note
+  const [dtShowUpcoming, setDtShowUpcoming] = useState(false);
+  const [dtShowNotes, setDtShowNotes] = useState(true);
   const [cuBusy, setCuBusy] = useState({}); // taskId -> true while a ClickUp write is in flight
 
   const [clickupDavidTasks, setClickupDavidTasks] = useState([]); // Live ClickUp tasks for David
@@ -9249,9 +9252,14 @@ function AviroDashboard() {
     const inputStyleD = { fontSize: 15, padding: "12px 16px", borderRadius: 10, border: `1px solid ${c.border}`, background: c.surface, color: c.text, outline: "none", boxSizing: "border-box" };
     const PALETTE = ["#818cf8", "#34d399", "#fbbf24", "#f87171", "#06b6d4", "#f472b6", "#a78bfa", "#fb923c"];
     const isAdmin = (authUser && authUser.email) === "david@aviro-group.com";
-    const visible = davidTodos.filter(t => dtFilter === "all" ? true : dtFilter === "none" ? !t.projectId : t.projectId === dtFilter);
+    const isTask = (x) => !x.kind || x.kind === "task";
+    const visible = davidTodos.filter(t => isTask(t) && (dtFilter === "all" ? true : dtFilter === "none" ? !t.projectId : t.projectId === dtFilter));
     const open = dtSort(visible.filter(t => !t.done));
     const done = visible.filter(t => t.done);
+    const todayStr = dtToday();
+    const remindersDue = davidTodos.filter(t => t.kind === "reminder" && !t.done && (!t.deadline || t.deadline <= todayStr));
+    const remindersUpcoming = davidTodos.filter(t => t.kind === "reminder" && !t.done && t.deadline && t.deadline > todayStr).sort((a, b) => a.deadline.localeCompare(b.deadline));
+    const myNotes = davidTodos.filter(t => t.kind === "note" && !t.done);
 
     const addTodo = () => {
       const el = document.getElementById("dtNewTask");
@@ -9262,8 +9270,13 @@ function AviroDashboard() {
         fromName = (nameEl && nameEl.value.trim()) || "";
         if (!fromName) { alert("Put your name in first so David knows who this is from"); return; }
       }
-      const projectId = (dtFilter !== "all" && dtFilter !== "none") ? dtFilter : "";
-      setDavidTodos([...davidTodos, { id: "dt-" + Date.now(), text: el.value.trim(), projectId, who: "", priority: "normal", deadline: "", delegated: false, fromName, seen: false, done: false, createdAt: new Date().toISOString() }]);
+      const projectId = (dtAddKind === "task" && dtFilter !== "all" && dtFilter !== "none") ? dtFilter : "";
+      let deadline = "";
+      if (dtAddKind === "reminder") {
+        const dEl = document.getElementById("dtRemindDate");
+        deadline = (dEl && dEl.value) || dtToday();
+      }
+      setDavidTodos([...davidTodos, { id: "dt-" + Date.now(), kind: dtAddKind, text: el.value.trim(), projectId, who: "", priority: "normal", deadline, delegated: false, fromName, seen: fromName ? false : true, done: false, createdAt: new Date().toISOString() }]);
       el.value = "";
     };
 
@@ -9297,22 +9310,73 @@ function AviroDashboard() {
         )}
 
         <div style={{ display: "flex", gap: 7, flexWrap: "wrap", marginBottom: 14 }}>
-          <button onClick={() => setDtFilter("all")} style={{ background: dtFilter === "all" ? c.accentBg : "transparent", border: `1px solid ${dtFilter === "all" ? c.accent : c.border}`, color: dtFilter === "all" ? c.accent : c.textMuted, borderRadius: 8, padding: "7px 16px", cursor: "pointer", fontSize: 13, fontWeight: dtFilter === "all" ? 800 : 500 }}>All ({davidTodos.filter(t => !t.done).length})</button>
+          <button onClick={() => setDtFilter("all")} style={{ background: dtFilter === "all" ? c.accentBg : "transparent", border: `1px solid ${dtFilter === "all" ? c.accent : c.border}`, color: dtFilter === "all" ? c.accent : c.textMuted, borderRadius: 8, padding: "7px 16px", cursor: "pointer", fontSize: 13, fontWeight: dtFilter === "all" ? 800 : 500 }}>All ({davidTodos.filter(t => !t.done && (!t.kind || t.kind === "task")).length})</button>
           {davidTodoProjects.map(p => {
             const n = davidTodos.filter(t => t.projectId === p.id && !t.done).length;
             const sel = dtFilter === p.id;
             return <button key={p.id} onClick={() => setDtFilter(sel ? "all" : p.id)} style={{ background: sel ? p.color : "transparent", border: `2px solid ${p.color}`, color: sel ? "#fff" : p.color, borderRadius: 8, padding: "6px 15px", cursor: "pointer", fontSize: 13, fontWeight: 800 }}>{p.name} ({n})</button>;
           })}
-          {davidTodos.some(t => !t.projectId && !t.done) && (
-            <button onClick={() => setDtFilter(dtFilter === "none" ? "all" : "none")} style={{ background: dtFilter === "none" ? c.accentBg : "transparent", border: `1px dashed ${c.border}`, color: dtFilter === "none" ? c.accent : c.textMuted, borderRadius: 8, padding: "7px 15px", cursor: "pointer", fontSize: 13 }}>No project ({davidTodos.filter(t => !t.projectId && !t.done).length})</button>
+          {davidTodos.some(t => !t.projectId && !t.done && (!t.kind || t.kind === "task")) && (
+            <button onClick={() => setDtFilter(dtFilter === "none" ? "all" : "none")} style={{ background: dtFilter === "none" ? c.accentBg : "transparent", border: `1px dashed ${c.border}`, color: dtFilter === "none" ? c.accent : c.textMuted, borderRadius: 8, padding: "7px 15px", cursor: "pointer", fontSize: 13 }}>No project ({davidTodos.filter(t => !t.projectId && !t.done && (!t.kind || t.kind === "task")).length})</button>
           )}
         </div>
 
+        <div style={{ display: "flex", gap: 6, marginBottom: 8 }}>
+          {[{ k: "task", l: "Task" }, { k: "reminder", l: "⏰ Reminder" }, { k: "note", l: "📝 Note" }].map(k => (
+            <button key={k.k} onClick={() => setDtAddKind(k.k)} style={{ background: dtAddKind === k.k ? c.accentBg : "transparent", border: `1px solid ${dtAddKind === k.k ? c.accent : c.border}`, color: dtAddKind === k.k ? c.accent : c.textMuted, borderRadius: 7, padding: "5px 14px", cursor: "pointer", fontSize: 12, fontWeight: dtAddKind === k.k ? 800 : 500 }}>{k.l}</button>
+          ))}
+        </div>
         <div style={{ display: "flex", gap: 8, marginBottom: 18, flexWrap: "wrap" }}>
           {!isAdmin && <input id="dtFromName" placeholder="Your name *" style={{ ...inputStyleD, width: 140, borderColor: "#fbbf24" }} />}
-          <input id="dtNewTask" placeholder={isAdmin ? "Add a task..." : "What do you need from David?"} style={{ ...inputStyleD, flex: 1, minWidth: 220 }} onKeyDown={e => { if (e.key === "Enter") addTodo(); }} />
+          <input id="dtNewTask" placeholder={dtAddKind === "reminder" ? "Remind " + (isAdmin ? "me" : "David") + " to..." : dtAddKind === "note" ? (isAdmin ? "Note to self..." : "Leave David a note...") : isAdmin ? "Add a task..." : "What do you need from David?"} style={{ ...inputStyleD, flex: 1, minWidth: 220 }} onKeyDown={e => { if (e.key === "Enter") addTodo(); }} />
+          {dtAddKind === "reminder" && <input id="dtRemindDate" type="date" defaultValue={dtToday()} title="Remind on" style={{ ...inputStyleD, width: 160 }} />}
           <button onClick={addTodo} style={{ background: c.accent, border: "none", color: "#fff", borderRadius: 10, padding: "12px 26px", cursor: "pointer", fontSize: 15, fontWeight: 800 }}>Add</button>
         </div>
+
+        {/* Reminders due */}
+        {remindersDue.length > 0 && (
+          <div style={{ background: "linear-gradient(135deg, rgba(251,191,36,0.12), rgba(248,113,113,0.08))", borderRadius: 14, border: "2px solid rgba(251,191,36,0.6)", padding: 16, marginBottom: 14 }}>
+            <div style={{ fontSize: 13, fontWeight: 900, color: "#fbbf24", textTransform: "uppercase", marginBottom: 8 }}>⏰ Reminders</div>
+            {remindersDue.map(r => (
+              <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "7px 0", borderBottom: `1px solid ${c.border}30` }}>
+                <input type="checkbox" checked={false} onChange={() => dtUpdTodo(r.id, { done: true, completedAt: new Date().toISOString() })} title="Done — dismiss" style={{ accentColor: "#fbbf24", width: 19, height: 19, cursor: "pointer" }} />
+                <span style={{ flex: 1, fontSize: 15, fontWeight: 700, color: c.text }}>{r.text}</span>
+                {r.fromName && <span style={{ fontSize: 10, fontWeight: 800, color: "#fbbf24" }}>from {r.fromName}</span>}
+                {r.deadline && r.deadline < todayStr && <span style={{ fontSize: 10, fontWeight: 900, color: "#f87171" }}>since {r.deadline}</span>}
+              </div>
+            ))}
+          </div>
+        )}
+        {remindersUpcoming.length > 0 && (
+          <div style={{ marginBottom: 14 }}>
+            <button onClick={() => setDtShowUpcoming(!dtShowUpcoming)} style={{ background: "transparent", border: "none", color: c.textMuted, cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{dtShowUpcoming ? "▾" : "▸"} Upcoming reminders ({remindersUpcoming.length})</button>
+            {dtShowUpcoming && remindersUpcoming.map(r => (
+              <div key={r.id} style={{ display: "flex", alignItems: "center", gap: 10, padding: "5px 10px", opacity: 0.75 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: "#fbbf24", width: 86 }}>{r.deadline}</span>
+                <span style={{ flex: 1, fontSize: 13, color: c.text }}>{r.text}</span>
+                {r.fromName && <span style={{ fontSize: 10, color: c.textMuted }}>from {r.fromName}</span>}
+                <button onClick={() => { if (confirm("Delete this reminder?")) setDavidTodos(davidTodos.filter(x => x.id !== r.id)); }} style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: 12 }}>✕</button>
+              </div>
+            ))}
+          </div>
+        )}
+        {/* Notes for David */}
+        {myNotes.length > 0 && (
+          <div style={{ background: c.card, borderRadius: 14, border: `1px solid ${c.border}`, padding: 16, marginBottom: 14 }}>
+            <button onClick={() => setDtShowNotes(!dtShowNotes)} style={{ background: "transparent", border: "none", color: c.accent, cursor: "pointer", fontSize: 13, fontWeight: 800, padding: 0, marginBottom: dtShowNotes ? 8 : 0 }}>{dtShowNotes ? "▾" : "▸"} 📝 Notes for me ({myNotes.length})</button>
+            {dtShowNotes && myNotes.slice().reverse().map(n => {
+              const fresh = n.fromName && !n.seen;
+              return (
+                <div key={n.id} style={{ background: fresh ? "rgba(251,191,36,0.1)" : c.bg, borderRadius: 10, border: fresh ? "1px solid rgba(251,191,36,0.5)" : `1px solid ${c.border}`, padding: "9px 13px", marginBottom: 6, display: "flex", alignItems: "center", gap: 10 }}>
+                  <span style={{ flex: 1, fontSize: 14, color: c.text, whiteSpace: "pre-wrap" }}>{n.text}</span>
+                  {n.fromName && <span style={{ fontSize: 10, fontWeight: 800, color: fresh ? "#fbbf24" : c.textMuted }}>from {n.fromName}</span>}
+                  {fresh && isAdmin && <button onClick={() => dtUpdTodo(n.id, { seen: true })} style={{ background: "rgba(251,191,36,0.15)", border: "1px solid #fbbf24", color: "#fbbf24", borderRadius: 6, padding: "2px 9px", cursor: "pointer", fontSize: 10, fontWeight: 800 }}>OK</button>}
+                  <button onClick={() => { if (confirm("Delete this note?")) setDavidTodos(davidTodos.filter(x => x.id !== n.id)); }} style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: 12 }}>✕</button>
+                </div>
+              );
+            })}
+          </div>
+        )}
 
         {open.map(t => <DtRow key={t.id} t={t} />)}
         {open.length === 0 && <div style={{ textAlign: "center", color: c.textMuted, fontSize: 15, padding: "26px 0", fontStyle: "italic" }}>Nothing to do here. Lovely.</div>}
@@ -9346,7 +9410,7 @@ function AviroDashboard() {
     // Today's order (stale days reset automatically)
     const order = (davidSignal && davidSignal.date === today ? davidSignal.order : []) || [];
     const setOrder = (ord) => setDavidSignal({ date: today, order: ord });
-    const openTasks = davidTodos.filter(t => !t.done);
+    const openTasks = davidTodos.filter(t => !t.done && (!t.kind || t.kind === "task"));
     const inSignal = order.map(id => openTasks.find(t => t.id === id)).filter(Boolean);
     const pool = dtSort(openTasks.filter(t => !order.includes(t.id)));
 
@@ -9465,7 +9529,7 @@ function AviroDashboard() {
 
     // ---- PROJECT OVERVIEW ----
     if (openProj) {
-      const pTasks = davidTodos.filter(t => t.projectId === openProj.id);
+      const pTasks = davidTodos.filter(t => t.projectId === openProj.id && (!t.kind || t.kind === "task"));
       const open = dtSort(pTasks.filter(t => !t.done));
       const done = pTasks.filter(t => t.done);
       const addTask = () => {
@@ -9514,7 +9578,7 @@ function AviroDashboard() {
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: 16 }}>
           {davidTodoProjects.map(p => {
-            const pTasks = davidTodos.filter(t => t.projectId === p.id);
+            const pTasks = davidTodos.filter(t => t.projectId === p.id && (!t.kind || t.kind === "task"));
             const open = pTasks.filter(t => !t.done);
             const od = open.filter(t => t.deadline && t.deadline < dtToday()).length;
             const lastDesc = (p.descEntries || []).slice(-1)[0];
