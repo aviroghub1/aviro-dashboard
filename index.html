@@ -147,7 +147,7 @@ const DocStatusBadge = ({ status }) => {
 };
 
 // ===== APP VERSION — bump on every deploy, must match version.json =====
-const APP_VERSION = "2026-12-01.6";
+const APP_VERSION = "2026-12-04.1";
 
 // ===== PERSISTENCE MERGE ENGINE (pure functions, unit-tested) =====
 const P_TOMBSTONE_TTL = 30 * 86400000; // 30 days
@@ -283,6 +283,7 @@ const P_PARTITIONS = [
   { id: "p_aviroprojects", keys: ["aviroProjects", "aviroTasks", "aviroPeople", "aviroRequests", "aviroActivity"] },
   { id: "p_davidtodo", keys: ["davidTodos", "davidTodoProjects", "davidSignal"] },
   { id: "p_twostep", keys: ["twoStepClients"] },
+  { id: "p_onboarding", keys: ["onboardingTracker"] },
 ];
 
 // ===== CRYPTO HELPERS (TOTP 2FA + passcode hashing) =====
@@ -428,6 +429,9 @@ function AviroDashboard() {
   const [twoStepClients, setTwoStepClients] = useState([]); // [{ id, name, intro, platform, groupName, stage, notes: [{id,text,at}], createdAt }]
   const [tsStageFilter, setTsStageFilter] = useState("all");
   const [tsOpen, setTsOpen] = useState(null); // open client id
+  // ONBOARDING TRACKER (mirrored from ClickUp 2026-12-02, now lives here)
+  const [onboardingTracker, setOnboardingTracker] = useState([]); // [{ id, name, status, assignees: ["David","Sophie"], dueDate, notes, createdAt }]
+  const [obFilter, setObFilter] = useState("open"); // open | all
   // Transient:
   const [dtFilter, setDtFilter] = useState("all"); // "all" | projectId | "none"
   const [dtShowProjects, setDtShowProjects] = useState(false);
@@ -599,8 +603,8 @@ function AviroDashboard() {
     kybProviderRequirements,
     cryptoWallets, financeConfig,
     aviroProjects, aviroTasks, aviroPeople, aviroRequests, aviroActivity,
-    davidTodos, davidTodoProjects, davidSignal, twoStepClients,
-  }), [quickJobs, delegatedTasks, signalSlots, signalDayStarted, signalDayFinished, signalSlotNotes, signalCompleted, globalNotes, personalJobs, dailyProgress, corporateEntities, entityOverrides, entityDocs, entityServiceProviders, entitySeals, entityFooters, entityIntraAgreements, entityCorpAgreements, bankRelationships, bankAccountsList, gamingBrands, gatewayClients, integrations, providers, supabaseUrl, supabaseKey, clickupToken, cubePayDeals, cubePayMonthlyData, cubePayOperatingCosts, cubePayPlaceholderCostPct, providerGroups, gatewayRevFees, metabaseConfigs, fxRates, fxBaseCurrency, fxLastUpdated, pmPipeline, pmRoadmap, pmClients, contractDefaults, cubePayOnboardClients, kybProviderRequirements, cryptoWallets, financeConfig, aviroProjects, aviroTasks, aviroPeople, aviroRequests, aviroActivity, davidTodos, davidTodoProjects, davidSignal, twoStepClients]);
+    davidTodos, davidTodoProjects, davidSignal, twoStepClients, onboardingTracker,
+  }), [quickJobs, delegatedTasks, signalSlots, signalDayStarted, signalDayFinished, signalSlotNotes, signalCompleted, globalNotes, personalJobs, dailyProgress, corporateEntities, entityOverrides, entityDocs, entityServiceProviders, entitySeals, entityFooters, entityIntraAgreements, entityCorpAgreements, bankRelationships, bankAccountsList, gamingBrands, gatewayClients, integrations, providers, supabaseUrl, supabaseKey, clickupToken, cubePayDeals, cubePayMonthlyData, cubePayOperatingCosts, cubePayPlaceholderCostPct, providerGroups, gatewayRevFees, metabaseConfigs, fxRates, fxBaseCurrency, fxLastUpdated, pmPipeline, pmRoadmap, pmClients, contractDefaults, cubePayOnboardClients, kybProviderRequirements, cryptoWallets, financeConfig, aviroProjects, aviroTasks, aviroPeople, aviroRequests, aviroActivity, davidTodos, davidTodoProjects, davidSignal, twoStepClients, onboardingTracker]);
 
   // Snapshot of state at last save/load — used to detect which partitions actually changed
   const lastSavedSnapshot = useRef({});
@@ -824,6 +828,7 @@ function AviroDashboard() {
     else if (key === "davidTodoProjects") setDavidTodoProjects(value);
     else if (key === "davidSignal") setDavidSignal(value);
     else if (key === "twoStepClients") setTwoStepClients(value);
+    else if (key === "onboardingTracker") setOnboardingTracker(value);
     // Update snapshot so this key isn't seen as dirty on next save
     lastSavedSnapshot.current[key] = JSON.parse(JSON.stringify(value));
   };
@@ -1021,6 +1026,7 @@ function AviroDashboard() {
     if (s.davidTodoProjects) setDavidTodoProjects(s.davidTodoProjects);
     if (s.davidSignal) setDavidSignal(s.davidSignal);
     if (s.twoStepClients) setTwoStepClients(s.twoStepClients);
+    if (s.onboardingTracker) setOnboardingTracker(s.onboardingTracker);
   }, []);
 
   // Load state on mount — try partition rows first, fall back to shared row, then localStorage
@@ -8017,6 +8023,7 @@ function AviroDashboard() {
     const homeCards = [
       { key: "crm", title: "CRM", desc: "Two Step Pipeline, Leads & Follow-ups", icon: "inbox", gradient: "linear-gradient(135deg, #a78bfa, #7c3aed)", defaultSection: "crm" },
       { key: "twostep", title: "Two Step", desc: "Clients, Stages & Progress", icon: "zap", gradient: "linear-gradient(135deg, #fbbf24, #f59e0b)", defaultSection: "twostep" },
+      { key: "onboarding", title: "Onboarding Tracker", desc: "Provider & Entity Onboardings", icon: "check", gradient: "linear-gradient(135deg, #5f55ee, #818cf8)", defaultSection: "onboarding" },
       { key: "gateway", title: "Gateway.io", desc: "Client Portal & Payment Operations", icon: "gateway", gradient: "linear-gradient(135deg, #818cf8, #a78bfa)", defaultSection: "clients" },
       { key: "cubepay", title: "Cube Pay", desc: "Client Onboarding & KYB Management", icon: "user", gradient: "linear-gradient(135deg, #06b6d4, #0891b2)", defaultSection: "cpclients" },
       { key: "betting", title: "Betting Brands", desc: "Brand Portfolio & Performance", icon: "grid", gradient: "linear-gradient(135deg, #fbbf24, #f87171)", defaultSection: null },
@@ -9679,6 +9686,12 @@ function AviroDashboard() {
               <input value={openCl.groupName || ""} onChange={e => updCl(openCl.id, { groupName: e.target.value })} placeholder="Group name..." style={{ ...inputStyleT, flex: 1, minWidth: 200 }} />
             </div>
 
+            <label style={{ display: "flex", alignItems: "center", gap: 9, marginTop: 16, cursor: "pointer", width: "fit-content" }}>
+              <input type="checkbox" checked={!!openCl.isIntroducer} onChange={e => updCl(openCl.id, { isIntroducer: e.target.checked })} style={{ accentColor: "#f472b6", width: 19, height: 19 }} />
+              <span style={{ fontSize: 14, fontWeight: 800, color: openCl.isIntroducer ? "#f472b6" : c.textMuted }}>Introducer</span>
+              <span style={{ fontSize: 11, color: c.textMuted }}>(unticked = merchant)</span>
+            </label>
+
             <label style={labelStyleT}>Stage — click to set</label>
             <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
               {TS_STAGES.map((s, i) => {
@@ -9712,7 +9725,7 @@ function AviroDashboard() {
     }
 
     // ---- TILES ----
-    const filtered = twoStepClients.filter(cl => tsStageFilter === "all" || (cl.stage || "intro") === tsStageFilter);
+    const filtered = twoStepClients.filter(cl => tsStageFilter === "all" ? true : tsStageFilter === "introducers" ? cl.isIntroducer : (cl.stage || "intro") === tsStageFilter);
     // Live first, then furthest-along, Disabled last
     const sorted = filtered.slice().sort((a, b) => {
       const rank = (cl) => cl.stage === "disabled" ? -1 : stageIdx(cl);
@@ -9743,6 +9756,9 @@ function AviroDashboard() {
             const col = s.k === "live" ? "#34d399" : s.k === "disabled" ? "#f87171" : c.accent;
             return <button key={s.k} onClick={() => setTsStageFilter(sel ? "all" : s.k)} style={{ background: sel ? col + "20" : "transparent", border: `1px solid ${sel ? col : c.border}`, color: sel ? col : c.textMuted, borderRadius: 8, padding: "7px 15px", cursor: "pointer", fontSize: 13, fontWeight: sel ? 800 : 500 }}>{s.l} ({n})</button>;
           })}
+          {(() => { const n = twoStepClients.filter(cl => cl.isIntroducer).length; const sel = tsStageFilter === "introducers"; return (
+            <button onClick={() => setTsStageFilter(sel ? "all" : "introducers")} style={{ background: sel ? "rgba(244,114,182,0.15)" : "transparent", border: `1px solid ${sel ? "#f472b6" : c.border}`, color: sel ? "#f472b6" : c.textMuted, borderRadius: 8, padding: "7px 15px", cursor: "pointer", fontSize: 13, fontWeight: sel ? 800 : 500 }}>Introducers ({n})</button>
+          ); })()}
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 16 }}>
@@ -9754,7 +9770,12 @@ function AviroDashboard() {
                 onMouseEnter={e => { e.currentTarget.style.transform = "translateY(-3px)"; }}
                 onMouseLeave={e => { e.currentTarget.style.transform = "translateY(0)"; }}
                 style={{ background: c.card, borderRadius: 16, border: `1px solid ${c.border}`, padding: 22, cursor: "pointer", transition: "transform 0.15s", opacity: cl.stage === "disabled" ? 0.55 : 1 }}>
-                <div style={{ fontSize: 20, fontWeight: 900, color: c.text, marginBottom: 4 }}>{cl.name}</div>
+                <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 4, flexWrap: "wrap" }}>
+                  <span style={{ fontSize: 20, fontWeight: 900, color: c.text }}>{cl.name}</span>
+                  {cl.isIntroducer
+                    ? <span style={{ fontSize: 9, fontWeight: 900, color: "#f472b6", background: "rgba(244,114,182,0.12)", border: "1px solid rgba(244,114,182,0.45)", padding: "2px 9px", borderRadius: 5, textTransform: "uppercase", letterSpacing: "0.04em" }}>Introducer</span>
+                    : <span style={{ fontSize: 9, fontWeight: 800, color: c.textMuted, border: `1px solid ${c.border}`, padding: "2px 9px", borderRadius: 5, textTransform: "uppercase", letterSpacing: "0.04em" }}>Merchant</span>}
+                </div>
                 {cl.intro && <div style={{ fontSize: 13, color: c.textSecondary, lineHeight: 1.5, marginBottom: 10, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{cl.intro}</div>}
                 {cl.groupName && <div style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 700, color: "#26a5e4", background: "rgba(38,165,228,0.1)", border: "1px solid rgba(38,165,228,0.35)", borderRadius: 7, padding: "4px 11px", marginBottom: 12 }}>✈ {cl.platform || "Telegram"} · {cl.groupName}</div>}
                 <div style={{ fontSize: 11, color: c.textMuted, marginBottom: 11 }}>{notes.length} note{notes.length !== 1 ? "s" : ""}{last ? " · last: \"" + last.text.slice(0, 32) + (last.text.length > 32 ? "…" : "") + "\" (" + fmtDate(last.at) + ")" : ""}</div>
@@ -9764,6 +9785,71 @@ function AviroDashboard() {
           })}
         </div>
         {sorted.length === 0 && <div style={{ textAlign: "center", color: c.textMuted, fontSize: 14, marginTop: 30 }}>{twoStepClients.length === 0 ? "No clients yet — hit + Add Client." : "No clients at this stage."}</div>}
+      </div>
+    );
+  };
+
+  // ===== ONBOARDING TRACKER — exact mirror of the ClickUp tracker, now living here =====
+  const OB_STATUSES = [
+    { k: "to do", l: "TO DO", col: "#87909e" },
+    { k: "in progress", l: "IN PROGRESS", col: "#5f55ee" },
+    { k: "complete", l: "COMPLETE", col: "#008844" },
+  ];
+  const OB_PEOPLE = { David: "#60a5fa", Sophie: "#f472b6" };
+  const renderOnboardingTracker = () => {
+    const inputStyleO = { fontSize: 14, padding: "9px 13px", borderRadius: 8, border: `1px solid ${c.border}`, background: c.surface, color: c.text, outline: "none", boxSizing: "border-box" };
+    const today = new Date().toISOString().slice(0, 10);
+    const updOb = (id, patch) => setOnboardingTracker(onboardingTracker.map(x => x.id === id ? { ...x, ...patch } : x));
+    const addOb = (status) => {
+      const el = document.getElementById("obNew-" + status.replace(/ /g, ""));
+      if (!el.value.trim()) return;
+      setOnboardingTracker([...onboardingTracker, { id: "ob-" + Date.now(), name: el.value.trim(), status, assignees: ["David", "Sophie"], dueDate: "", notes: "", createdAt: new Date().toISOString() }]);
+      el.value = "";
+    };
+    return (
+      <div style={{ maxWidth: 940, margin: "0 auto" }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16, flexWrap: "wrap", gap: 10 }}>
+          <div>
+            <h2 style={{ fontSize: 26, fontWeight: 900, color: c.text, margin: 0, letterSpacing: "-0.02em" }}>Onboarding Tracker</h2>
+            <p style={{ color: c.textSecondary, fontSize: 13, margin: "4px 0 0 0" }}>{onboardingTracker.filter(x => x.status !== "complete").length} open · {onboardingTracker.filter(x => x.status === "complete").length} complete</p>
+          </div>
+          <button onClick={() => setObFilter(obFilter === "open" ? "all" : "open")} style={{ background: c.surface, border: `1px solid ${c.border}`, color: c.textMuted, borderRadius: 8, padding: "8px 16px", cursor: "pointer", fontSize: 12, fontWeight: 700 }}>{obFilter === "open" ? "Show complete" : "Hide complete"}</button>
+        </div>
+
+        {OB_STATUSES.filter(s => obFilter === "all" || s.k !== "complete").map(st => {
+          const grp = onboardingTracker.filter(x => x.status === st.k);
+          return (
+            <div key={st.k} style={{ marginBottom: 22 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 900, color: "#fff", background: st.col, padding: "3px 12px", borderRadius: 6, letterSpacing: "0.04em" }}>{st.l}</span>
+                <span style={{ fontSize: 12, color: c.textMuted, fontWeight: 700 }}>{grp.length}</span>
+              </div>
+              {grp.map(x => {
+                const overdue = x.status !== "complete" && x.dueDate && x.dueDate < today;
+                return (
+                  <div key={x.id} style={{ display: "flex", alignItems: "center", gap: 10, background: c.card, borderRadius: 10, border: `1px solid ${overdue ? "rgba(248,113,113,0.45)" : c.border}`, borderLeft: `5px solid ${st.col}`, padding: "10px 14px", marginBottom: 6, flexWrap: "wrap", opacity: x.status === "complete" ? 0.6 : 1 }}>
+                    <input value={x.name} onChange={e => updOb(x.id, { name: e.target.value })} style={{ flex: 1, minWidth: 220, fontSize: 14.5, fontWeight: 600, color: c.text, background: "transparent", border: "none", outline: "none", textDecoration: x.status === "complete" ? "line-through" : "none" }} />
+                    {Object.keys(OB_PEOPLE).map(p => {
+                      const on = (x.assignees || []).includes(p);
+                      return <button key={p} onClick={() => updOb(x.id, { assignees: on ? (x.assignees || []).filter(a => a !== p) : [...(x.assignees || []), p] })} title={p} style={{ width: 26, height: 26, borderRadius: "50%", background: on ? OB_PEOPLE[p] : "transparent", border: `2px solid ${OB_PEOPLE[p]}`, color: on ? "#fff" : OB_PEOPLE[p], fontSize: 11, fontWeight: 900, cursor: "pointer", flexShrink: 0 }}>{p.charAt(0)}</button>;
+                    })}
+                    <input type="date" value={x.dueDate || ""} onChange={e => updOb(x.id, { dueDate: e.target.value })} style={{ ...inputStyleO, fontSize: 11, padding: "5px 8px", width: 128, borderColor: overdue ? "#f87171" : c.border, color: overdue ? "#f87171" : x.dueDate ? c.text : c.textMuted, fontWeight: overdue ? 800 : 400 }} />
+                    <select value={x.status} onChange={e => updOb(x.id, { status: e.target.value, completedAt: e.target.value === "complete" ? new Date().toISOString() : "" })} style={{ fontSize: 11, fontWeight: 800, padding: "5px 9px", borderRadius: 7, border: `1px solid ${st.col}60`, background: st.col + "18", color: st.col, cursor: "pointer", outline: "none" }}>
+                      {OB_STATUSES.map(s2 => <option key={s2.k} value={s2.k}>{s2.l}</option>)}
+                    </select>
+                    <button onClick={() => { if (confirm("Delete \"" + x.name + "\"?")) setOnboardingTracker(onboardingTracker.filter(y => y.id !== x.id)); }} style={{ background: "transparent", border: "none", color: "#f87171", cursor: "pointer", fontSize: 13 }}>✕</button>
+                  </div>
+                );
+              })}
+              {st.k !== "complete" && (
+                <div style={{ display: "flex", gap: 8, marginTop: 4 }}>
+                  <input id={"obNew-" + st.k.replace(/ /g, "")} placeholder={"Add to " + st.l.toLowerCase() + "..."} style={{ ...inputStyleO, flex: 1 }} onKeyDown={e => { if (e.key === "Enter") addOb(st.k); }} />
+                  <button onClick={() => addOb(st.k)} style={{ background: st.col, border: "none", color: "#fff", borderRadius: 8, padding: "9px 18px", cursor: "pointer", fontSize: 13, fontWeight: 800 }}>+ Add</button>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     );
   };
@@ -10301,7 +10387,7 @@ function AviroDashboard() {
 
   const navItems = section === "home" ? [] : allNavItems.filter(item => item.group === activeGroup);
 
-  const sections = { home: renderHome, clients: renderClients, roadmap: renderRoadmap, providers: renderProviders, entities: renderEntities, moneyflow: renderMoneyFlow, banks: renderBankRelationships, bankaccounts: renderBankAccounts, brands: renderBrands, settings: renderSettings, contractgen: renderContractGenerator, cpclients: renderCubePayClients, clientanalysis: renderClientAnalysis, kybtemplate: renderKybTemplate, finance: renderFinance, crm: renderGatewayCRM, david: renderDavidTodo, signaltasks: renderSignalTasks, davidprojects: renderDavidProjects, twostep: renderTwoStep };
+  const sections = { home: renderHome, clients: renderClients, roadmap: renderRoadmap, providers: renderProviders, entities: renderEntities, moneyflow: renderMoneyFlow, banks: renderBankRelationships, bankaccounts: renderBankAccounts, brands: renderBrands, settings: renderSettings, contractgen: renderContractGenerator, cpclients: renderCubePayClients, clientanalysis: renderClientAnalysis, kybtemplate: renderKybTemplate, finance: renderFinance, crm: renderGatewayCRM, david: renderDavidTodo, signaltasks: renderSignalTasks, davidprojects: renderDavidProjects, twostep: renderTwoStep, onboarding: renderOnboardingTracker };
 
   // ===== AUTH LOADING =====
   if (authLoading) {
